@@ -1,0 +1,30 @@
+# Намеренно уязвимый Kubernetes-манифест для демонстрации PoC Read-Only сканера:
+# 1. ServiceAccount без владельца (Orphan) с привязкой к cluster-admin (Over-Permissioning)
+# 2. Secret с захардкоженным токеном в открытом виде (Code Leak)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: legacy-ci-deployer
+  namespace: prod-payments
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: legacy-ci-deployer-cluster-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: legacy-ci-deployer
+    namespace: prod-payments
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: legacy-payment-gateway-secret
+  namespace: prod-payments
+type: Opaque
+stringData:
+  GATEWAY_API_TOKEN: prod_live_secret_9f8a7b6c5d4e3f2a1b0c

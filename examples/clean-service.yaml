@@ -1,0 +1,38 @@
+# Эталонный безопасный Kubernetes-манифест (принцип наименьших привилегий):
+# - Назначен ответственный владелец (label owner)
+# - Отключён automountServiceAccountToken
+# - Гранулярная Role только на чтение одного ConfigMap в своём namespace
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: catalog-reader-sa
+  namespace: prod-catalog
+  labels:
+    owner: team-catalog
+    app.kubernetes.io/part-of: catalog-service
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: catalog-config-reader
+  namespace: prod-catalog
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["catalog-public-config"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: catalog-reader-binding
+  namespace: prod-catalog
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: catalog-config-reader
+subjects:
+  - kind: ServiceAccount
+    name: catalog-reader-sa
+    namespace: prod-catalog

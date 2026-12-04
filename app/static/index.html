@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NHI Governance Platform — DevSecOps Identity Risk Control</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slatebg: '#090d16',
+            panel: '#111827',
+            panelBorder: '#1f2937',
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/cytoscape/dist/cytoscape.min.js"></script>
+  <style>
+    body { background-color: #090d16; color: #e2e8f0; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    .nav-item.active { background: rgba(56, 189, 248, 0.12); color: #38bdf8; border-right: 2px solid #38bdf8; }
+    .cy-container { width: 100%; height: 540px; background: radial-gradient(circle at top, #111827 0%, #090d16 100%); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex antialiased">
+
+  <!-- Sidebar -->
+  <aside class="w-64 bg-slate-950 border-r border-slate-800/80 flex flex-col shrink-0">
+    <div class="px-5 py-5 border-b border-slate-800/80 flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/40 flex items-center justify-center text-sky-400 font-bold">
+        NHI
+      </div>
+      <div>
+        <div class="text-sm font-semibold tracking-wide text-slate-100">NHI Governance</div>
+        <div class="text-[11px] text-slate-400">DevSecOps Risk Platform</div>
+      </div>
+    </div>
+
+    <nav class="flex-1 py-4 space-y-1 text-sm">
+      <button data-tab="dashboard" class="nav-item active w-full text-left px-5 py-2.5 flex items-center text-slate-300 hover:bg-slate-900 transition">
+        <span>Дашборд</span>
+      </button>
+      <button data-tab="inventory" class="nav-item w-full text-left px-5 py-2.5 flex items-center text-slate-300 hover:bg-slate-900 transition">
+        <span>Единый реестр NHI</span>
+      </button>
+      <button data-tab="graph" class="nav-item w-full text-left px-5 py-2.5 flex items-center text-slate-300 hover:bg-slate-900 transition">
+        <span>Граф связей</span>
+      </button>
+      <button data-tab="scanner" class="nav-item w-full text-left px-5 py-2.5 flex items-center text-slate-300 hover:bg-slate-900 transition">
+        <span>Экспресс-аудит</span>
+      </button>
+      <button data-tab="compliance" class="nav-item w-full text-left px-5 py-2.5 flex items-center text-slate-300 hover:bg-slate-900 transition">
+        <span>Комплаенс и Аудит</span>
+      </button>
+    </nav>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Topbar -->
+    <header class="h-14 bg-slate-950/80 backdrop-blur border-b border-slate-800/80 px-6 flex items-center justify-between">
+      <h1 id="page-title" class="text-base font-semibold text-slate-100">Executive Summary для CISO</h1>
+      <div class="flex items-center gap-3">
+        <span id="avg-risk-pill" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+          Средний риск: —
+        </span>
+        <button onclick="refreshAll()" class="text-xs px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          ↻ Обновить
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 p-6 overflow-y-auto space-y-6">
+
+      <!-- TAB 1: DASHBOARD -->
+      <section id="tab-dashboard" class="tab-panel space-y-6">
+        <!-- 4 KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5">
+            <div class="text-xs uppercase tracking-wider text-slate-400">Всего NHI в контуре</div>
+            <div class="mt-2 flex items-baseline justify-between">
+              <div id="kpi-total" class="text-3xl font-bold text-slate-100">—</div>
+              <span class="text-xs text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded">4 источника</span>
+            </div>
+            <div class="mt-2 text-xs text-slate-500">API-ключи, SA, OAuth, SSH, TLS</div>
+          </div>
+
+          <div class="bg-slate-900/90 border border-red-900/40 rounded-xl p-5">
+            <div class="text-xs uppercase tracking-wider text-slate-400">Over-Permissioned</div>
+            <div class="mt-2 flex items-baseline justify-between">
+              <div id="kpi-overperm" class="text-3xl font-bold text-red-400">—</div>
+              <span id="kpi-overperm-pct" class="text-xs text-red-300 bg-red-500/15 px-2 py-0.5 rounded">—%</span>
+            </div>
+            <div class="mt-2 text-xs text-slate-500">Права admin / cluster-admin / *</div>
+          </div>
+
+          <div class="bg-slate-900/90 border border-amber-900/40 rounded-xl p-5">
+            <div class="text-xs uppercase tracking-wider text-slate-400">«Вечные» секреты</div>
+            <div class="mt-2 flex items-baseline justify-between">
+              <div id="kpi-eternal" class="text-3xl font-bold text-amber-400">—</div>
+              <span class="text-xs text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded">No TTL / &gt;365д</span>
+            </div>
+            <div class="mt-2 text-xs text-slate-500">Требуют политики авторотации</div>
+          </div>
+
+          <div class="bg-slate-900/90 border border-purple-900/40 rounded-xl p-5">
+            <div class="text-xs uppercase tracking-wider text-slate-400">Сиротские / теневые ключи</div>
+            <div class="mt-2 flex items-baseline justify-between">
+              <div id="kpi-orphan" class="text-3xl font-bold text-purple-400">—</div>
+              <span class="text-xs text-purple-300 bg-purple-500/15 px-2 py-0.5 rounded">Owner=None / &gt;90д</span>
+            </div>
+            <div class="mt-2 text-xs text-slate-500">Кандидаты на немедленный отзыв</div>
+          </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5">
+            <h2 class="text-sm font-semibold text-slate-200 mb-4">Распределение NHI по источникам</h2>
+            <div class="h-64"><canvas id="chart-sources"></canvas></div>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5">
+            <h2 class="text-sm font-semibold text-slate-200 mb-4">Профиль рисков (Risk Posture)</h2>
+            <div class="h-64"><canvas id="chart-risks"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Top Critical NHIs -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold text-slate-200">Топ-5 критических идентичностей (требуют реакции)</h2>
+            <button onclick="switchTab('inventory')" class="text-xs text-sky-400 hover:underline">Открыть весь реестр →</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-2 pr-4">Идентичность</th>
+                  <th class="py-2 pr-4">Источник</th>
+                  <th class="py-2 pr-4">Владелец</th>
+                  <th class="py-2 pr-4">Права</th>
+                  <th class="py-2 pr-4">Риск</th>
+                  <th class="py-2 text-right">Действие</th>
+                </tr>
+              </thead>
+              <tbody id="top-critical-body" class="divide-y divide-slate-800/60"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: INVENTORY -->
+      <section id="tab-inventory" class="tab-panel hidden space-y-4">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-wrap gap-3 items-center justify-between">
+          <div class="flex flex-wrap gap-3 items-center flex-1">
+            <input id="filter-search" type="text" placeholder="Поиск по имени или владельцу..."
+              class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-200 w-64 focus:outline-none focus:border-sky-500" />
+            <select id="filter-risk" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-200">
+              <option value="">Все уровни риска</option>
+              <option value="Critical">Critical</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+            <select id="filter-source" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-200">
+              <option value="">Все источники</option>
+              <option value="GitHub">GitHub</option>
+              <option value="Kubernetes">Kubernetes</option>
+              <option value="Vault">Vault</option>
+              <option value="CI/CD">CI/CD</option>
+            </select>
+            <select id="filter-type" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-200">
+              <option value="">Все типы</option>
+              <option value="API_KEY">API_KEY</option>
+              <option value="SERVICE_ACCOUNT">SERVICE_ACCOUNT</option>
+              <option value="OAUTH_TOKEN">OAUTH_TOKEN</option>
+              <option value="SSH_KEY">SSH_KEY</option>
+              <option value="TLS_CERT">TLS_CERT</option>
+            </select>
+          </div>
+          <div id="inventory-count" class="text-xs text-slate-400">Найдено: —</div>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-950/70 text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-3 px-4">Имя / Локация</th>
+                  <th class="py-3 px-3">Тип</th>
+                  <th class="py-3 px-3">Источник</th>
+                  <th class="py-3 px-3">Владелец</th>
+                  <th class="py-3 px-3">Права</th>
+                  <th class="py-3 px-3">Срок жизни (TTL)</th>
+                  <th class="py-3 px-3">Риск</th>
+                  <th class="py-3 px-4 text-right">Управление</th>
+                </tr>
+              </thead>
+              <tbody id="inventory-body" class="divide-y divide-slate-800/60"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: DEPENDENCY GRAPH -->
+      <section id="tab-graph" class="tab-panel hidden space-y-4">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-100">Граф цепочек доступа: Источник → NHI → Целевой ресурс</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Красные рёбра и узлы обозначают критические цепочки (Over-Permissioned / Code Leak). Кликните по узлу для анализа влияния перед отзывом.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input id="graph-critical-only" type="checkbox" class="rounded bg-slate-800 border-slate-600 text-red-500" />
+              <span>Только критические цепочки</span>
+            </label>
+            <button onclick="fitGraph()" class="text-xs px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700">Центрировать</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+          <div class="lg:col-span-3 bg-slate-900/90 border border-slate-800 rounded-xl overflow-hidden">
+            <div id="cy" class="cy-container"></div>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 space-y-3">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Инспектор узла</h3>
+            <div id="graph-inspector" class="text-xs text-slate-300 space-y-2">
+              <p class="text-slate-500">Нажмите на любой узел на графе, чтобы увидеть детали blast radius и безопасно оценить последствия ротации или отзыва прав.</p>
+            </div>
+            <div class="pt-3 border-t border-slate-800 space-y-1.5 text-[11px] text-slate-400">
+              <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-sky-500 inline-block"></span> Источник (GitHub / Vault / CI / K8s)</div>
+              <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Критический NHI (Score ≥ 75)</div>
+              <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Высокий / Средний риск NHI</div>
+              <div class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Целевой ресурс (K8s / БД / Repo)</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: EXPRESS SCANNER -->
+      <section id="tab-scanner" class="tab-panel hidden space-y-5">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-6 space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-100">Экспресс-аудит конфигураций (PoC Read-Only Scanner)</h2>
+              <p class="text-xs text-slate-400 mt-1">Загрузите Kubernetes YAML, <code>.env</code>, CI/CD workflow или JSON для мгновенного поиска захардкоженных секретов и избыточных RBAC-прав.</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="runDemoScan('k8s')" class="text-xs px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300">
+                Тест: k8s-rbac.yaml
+              </button>
+              <button onclick="runDemoScan('env')" class="text-xs px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300">
+                Тест: .env.leaked
+              </button>
+            </div>
+          </div>
+
+          <form id="scan-form" class="border-2 border-dashed border-slate-700 hover:border-sky-500/60 rounded-xl p-8 text-center transition">
+            <input id="scan-file-input" type="file" accept=".yaml,.yml,.env,.json,.txt,.conf" class="hidden" />
+            <div class="text-sm text-slate-300 mb-2">Перетащите файл сюда или выберите на диске</div>
+            <div class="text-xs text-slate-500 mb-4">Поддерживаются: deployment.yaml, rbac.yaml, .env, .gitlab-ci.yml, config.json</div>
+            <div class="flex items-center justify-center gap-3">
+              <button type="button" onclick="document.getElementById('scan-file-input').click()"
+                class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition">
+                Выбрать файл и сканировать
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div id="scan-results-box" class="hidden bg-slate-900/90 border border-slate-800 rounded-xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 id="scan-results-title" class="text-sm font-semibold text-slate-100">Результаты сканирования</h3>
+            <span id="scan-results-badge" class="text-xs px-2.5 py-1 rounded bg-sky-500/15 text-sky-300"></span>
+          </div>
+          <div id="scan-results-list" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: COMPLIANCE & AUDIT LOG -->
+      <section id="tab-compliance" class="tab-panel hidden space-y-4">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-100">Журнал аудита и соответствие ФСТЭК № 117 / ГОСТ Р 57580.1</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Неизменяемая история обнаружений, сканирований и операций ротации машинных учётных записей.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="audit-filter-type" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200">
+              <option value="">Все события</option>
+              <option value="DISCOVERY">DISCOVERY</option>
+              <option value="SCAN_FINDING">SCAN_FINDING</option>
+              <option value="READ_ONLY_SCAN">READ_ONLY_SCAN</option>
+              <option value="ROTATION">ROTATION</option>
+            </select>
+            <a href="/api/compliance/report?format=html" target="_blank"
+              class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition">
+              📄 Сформировать отчёт ФСТЭК / ГОСТ (HTML)
+            </a>
+            <a href="/api/compliance/report?format=csv"
+              class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs transition">
+              CSV
+            </a>
+            <a href="/api/compliance/report?format=json"
+              class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs transition">
+              JSON
+            </a>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-950/70 text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-3 px-4">Время (UTC)</th>
+                  <th class="py-3 px-3">Событие</th>
+                  <th class="py-3 px-3">NHI</th>
+                  <th class="py-3 px-3">Инициатор</th>
+                  <th class="py-3 px-3">Детали</th>
+                  <th class="py-3 px-4">Стандарт</th>
+                </tr>
+              </thead>
+              <tbody id="audit-body" class="divide-y divide-slate-800/60"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Least Privilege Modal -->
+  <div id="lp-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-xl w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 id="lp-title" class="text-base font-semibold text-slate-100">Рекомендации Least Privilege</h3>
+          <p id="lp-subtitle" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-200 text-lg leading-none">&times;</button>
+      </div>
+      <div id="lp-content" class="space-y-3 text-xs"></div>
+      <div class="pt-3 border-t border-slate-800 flex justify-end gap-2">
+        <button onclick="closeModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg bg-slate-800 border border-sky-500/40 text-xs text-slate-100 shadow-xl"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
