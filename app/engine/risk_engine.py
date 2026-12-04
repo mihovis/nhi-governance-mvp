@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.models.nhi import NonHumanIdentity, RiskLevel
 
@@ -41,14 +41,14 @@ class RiskAssessment:
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def _normalize_dt(dt: datetime | None) -> datetime | None:
     if dt is None:
         return None
     if dt.tzinfo is not None:
-        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt.astimezone(UTC).replace(tzinfo=None)
     return dt
 
 
@@ -59,7 +59,7 @@ def is_permission_excessive(permission: str) -> bool:
         return False
     if norm in OVER_PRIVILEGED_EXACT:
         return True
-    if norm.endswith(":*") or norm.endswith("/*") or norm == "write:*":
+    if norm.endswith((":*", "/*")) or norm == "write:*":
         return True
     tokens = [t for t in re.split(r"[:/_\-\s]+", norm) if t]
     return "admin" in tokens or "superuser" in tokens or "cluster-admin" in norm

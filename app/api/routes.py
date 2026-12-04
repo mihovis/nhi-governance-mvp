@@ -6,7 +6,7 @@ import csv
 import io
 import json
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
@@ -32,7 +32,7 @@ router = APIRouter(prefix="/api", tags=["NHI Governance"])
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 @router.get("/nhi", response_model=NHIListResponse)

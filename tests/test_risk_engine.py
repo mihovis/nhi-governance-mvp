@@ -2,7 +2,11 @@
 
 from datetime import datetime, timedelta
 
-from app.engine.risk_engine import evaluate_nhi_risk, is_permission_excessive, score_to_level
+from app.engine.risk_engine import (
+    evaluate_nhi_risk,
+    is_permission_excessive,
+    score_to_level,
+)
 from app.models.nhi import RiskLevel
 
 

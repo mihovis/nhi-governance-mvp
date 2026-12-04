@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from dataclasses import dataclass
 
 from app.models.nhi import NHISource, NHIType
 from app.scanners.k8s_scanner import DiscoveredNHI

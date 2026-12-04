@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from app.scanners.k8s_scanner import DiscoveredNHI, is_kubernetes_manifest, scan_k8s_manifest
+from app.scanners.k8s_scanner import (
+    DiscoveredNHI,
+    is_kubernetes_manifest,
+    scan_k8s_manifest,
+)
 from app.scanners.secret_scanner import scan_secrets_text
 
 
